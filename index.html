@@ -693,6 +693,25 @@
     t.setDate(t.getDate() - t.getDay());
     return `${t.getFullYear()}-${pad2(t.getMonth()+1)}-${pad2(t.getDate())}`;
   }
+  function consecutiveAbsences(kid){
+    const this_ = getThisSunday();
+    let d = new Date(this_+'T00:00:00');
+    let count = 0;
+    while(true){
+      const ds = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+      if(kid.checkins.includes(ds)) break;
+      count++;
+      d.setDate(d.getDate()-7);
+      if(count >= 8) break;
+    }
+    return count;
+  }
+  function absenceBadgeHtml(kid){
+    const n = consecutiveAbsences(kid);
+    if(n >= 4) return `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e53e3e;margin-left:5px;vertical-align:middle;" title="${n}주 연속 결석"></span>`;
+    if(n >= 3) return `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ED8936;margin-left:5px;vertical-align:middle;" title="${n}주 연속 결석"></span>`;
+    return '';
+  }
   function getLastNSundays(n){
     const this_ = getThisSunday();
     const arr = [];
@@ -1459,7 +1478,7 @@
           </td>
         </tr>` : '';
         return `<tr style="border-bottom:${recentNotes.length?'none':'1px solid var(--line)'};background:'';">
-          <td style="padding:9px 12px; font-size:13.5px;">${esc(k.name)}</td>
+          <td style="padding:9px 12px; font-size:13.5px;">${esc(k.name)}${absenceBadgeHtml(k)}</td>
           <td style="padding:9px 12px; text-align:center; font-size:13px; font-weight:700; color:${isPresent?'var(--indigo)':'var(--rose)'};">${isPresent?'✅ 출석':'❌ 결석'}</td>
           <td style="padding:9px 12px; text-align:center; font-size:12.5px; color:var(--ink-soft);">${k.checkins.length}회</td>
                </tr>${notesHtml}`;
