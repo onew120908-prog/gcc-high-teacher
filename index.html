@@ -2126,7 +2126,7 @@ function renderNotice(panel){
           <div class="feed-author">— ${esc(q.author||'')}</div>
           ${(q.comments||[]).map(c=>`<div class="comment"><b>${esc(c.name)}</b> · ${fmtDate(c.at)}<br/>${esc(c.text)}</div>`).join('')}
           <div class="comment-form">
-            <input type="text" placeholder="나눔 소감을 남겨 보세요" class="qt-comment-input"/>
+            <input type="text" placeholder="" class="qt-comment-input"/>
             <button class="btn btn-primary btn-sm qt-comment-save">남기기</button>
           </div>
         </div>`;
