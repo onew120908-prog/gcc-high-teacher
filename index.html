@@ -2091,7 +2091,11 @@ function renderNotice(panel){
   function renderQt(panel){
     panel.innerHTML = `
       <div class="section-title serif">QT나눔</div>
-      <div class="section-desc">선생님들끼리 나누는 말씀 묵상이에요.</div>
+      <div style="margin-bottom:16px;padding:18px 20px;background:linear-gradient(135deg,#f0eeff 0%,#fdf6ee 100%);border-radius:16px;border:1px solid #e8e2f8;text-align:center;line-height:1.9;">
+        <div style="font-size:13.5px;color:#6b5aa0;">말씀으로 하루를 열고,</div>
+        <div style="font-size:13.5px;color:#6b5aa0;">나눔으로 마음을 잇는 따뜻한 공간에 오신</div>
+        <div style="font-size:14.5px;font-weight:700;color:#4B3AA4;margin-top:4px;">존귀한 고등부 선생님들을<br>사랑하고 축복합니다! 🤍</div>
+      </div>
       <div class="card">
         <div class="field"><label>본문 말씀</label><input id="q-verse" placeholder="예: 요한복음 3:16"/></div>
         <div class="field"><label>나눔 내용</label><textarea id="q-content" placeholder="묵상한 내용을 나눠 주세요" style="min-height:110px;"></textarea></div>
