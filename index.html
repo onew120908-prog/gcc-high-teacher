@@ -781,7 +781,7 @@
       <div class="container" style="position:relative; z-index:1;">
         <div class="gate">
           <h2 class="serif">We go high!</h2>
-          <p class="hint">고등부 선생님들만 사용하는 공간이에요. 접속 코드와 이름을 입력해 주세요.</p>
+          <p class="hint">은혜를 함께 나누어요.^^</p>
           <div class="field"><label>접속 코드</label><input id="pw" type="password" placeholder="접속 코드"/></div>
                     <div class="field"><label>선생님 이름</label><select id="nm" style="width:100%;padding:12px;font-size:15px;border:1px solid var(--line);border-radius:10px;background:#fff;">
             <option value="">-- 이름 선택 --</option>
@@ -2024,8 +2024,8 @@ function renderNotice(panel){
     if(!Array.isArray(qtList)) qtList = [];
 
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    const year = now.getFullYear() < 2027 ? 2027 : now.getFullYear();
+    const month = now.getFullYear() < 2027 ? 1 : now.getMonth() + 1;
     const quarter = Math.ceil(month / 3);
     const qStart = (quarter - 1) * 3 + 1;
     const qEnd = quarter * 3;
@@ -2084,7 +2084,24 @@ function renderNotice(panel){
       </div>
       <div class="card" style="padding:8px 14px;">
         ${rows}
+      </div>
+      <div style="margin-top:16px;padding:12px 14px;background:var(--paper);border-radius:12px;border:1px solid var(--line);">
+        <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">관리자 전용</div>
+        <button id="qt-admin-del" class="btn" style="font-size:13px;color:#e53e3e;border-color:#e53e3e;">특정 교사 QT 전체 삭제</button>
       </div>`;
+
+    document.getElementById('qt-admin-del').onclick = async function(){
+      const name = prompt('삭제할 교사 이름을 입력하세요:');
+      if(!name) return;
+      const pw = prompt('관리자 비밀번호:');
+      if(pw !== ADMIN_PW){ toast('비밀번호가 틀렸어요.'); return; }
+      const list = await loadCollection('qt').catch(()=>[]);
+      const filtered = (list||[]).filter(q => q.author !== name);
+      const deleted = (list||[]).length - filtered.length;
+      if(deleted === 0){ toast(`${name} 선생님의 QT 나눔이 없어요.`); return; }
+      const ok = await saveCollectionArr('qt', filtered);
+      if(ok){ toast(`${name} 선생님의 QT ${deleted}건을 삭제했어요.`); renderQtReport(panel); }
+    };
   }
 
   function renderQt(panel){
