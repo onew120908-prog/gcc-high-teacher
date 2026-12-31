@@ -143,7 +143,7 @@
   .sunday-mark { font-size: 12.5px; font-weight: 700; }
 
   .feed-card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--indigo);
-    border-radius: 12px; padding: 15px 17px; margin-bottom: 12px; }
+    border-radius: 12px; padding: 15px 17px; margin-bottom: 12px; position: relative; }
   .feed-card.qt { border-left-color: var(--dawn); }
   .feed-card.prayer { border-left-color: var(--rose); }
   .feed-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -2120,8 +2120,7 @@ function renderNotice(panel){
         const isMine = q.author === state.teacherName;
         return `
         <div class="feed-card qt" data-id="${q.id}">
-          ${isMine ? `<button class="del-x" data-id="${q.id}">삭제</button>` : ''}
-          ${isMine ? `<button class="edit-x" data-id="${q.id}" style="position:absolute;top:10px;right:${isMine?'46px':'10px'};background:none;border:none;color:var(--indigo);font-size:12px;cursor:pointer;padding:2px 6px;">수정</button>` : ''}
+          ${isMine ? `<div style="position:absolute;top:10px;right:10px;display:flex;gap:6px;"><button class="edit-x" data-id="${q.id}" style="background:none;border:none;color:var(--indigo);font-size:12px;cursor:pointer;padding:2px 6px;">수정</button><button class="del-x" data-id="${q.id}" style="background:none;border:none;color:var(--rose);font-size:12px;cursor:pointer;padding:2px 6px;">삭제</button></div>` : ''}
           <div class="feed-top"><span class="feed-title">${esc(q.verse)}</span><span class="feed-date">${fmtDate(q.date)}</span></div>
           <div class="feed-body qt-body">${esc(q.content)}</div>
           <div class="feed-author">— ${esc(q.author||'')}</div>
