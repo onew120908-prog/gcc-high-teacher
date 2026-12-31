@@ -2133,20 +2133,55 @@ function renderNotice(panel){
         const rb = document.getElementById('retry-qt'); if(rb) rb.onclick = () => renderQt(panel);
         return;
       }
-      el.innerHTML = list.length ? list.map(q=>`
+      el.innerHTML = list.length ? list.map(q=>{
+        const isMine = q.author === state.teacherName;
+        return `
         <div class="feed-card qt" data-id="${q.id}">
-          <button class="del-x" data-id="${q.id}">삭제</button>
+          ${isMine ? `<button class="del-x" data-id="${q.id}">삭제</button>` : ''}
+          ${isMine ? `<button class="edit-x" data-id="${q.id}" style="position:absolute;top:10px;right:${isMine?'46px':'10px'};background:none;border:none;color:var(--indigo);font-size:12px;cursor:pointer;padding:2px 6px;">수정</button>` : ''}
           <div class="feed-top"><span class="feed-title">${esc(q.verse)}</span><span class="feed-date">${fmtDate(q.date)}</span></div>
-          <div class="feed-body">${esc(q.content)}</div>
+          <div class="feed-body qt-body">${esc(q.content)}</div>
           <div class="feed-author">— ${esc(q.author||'')}</div>
           ${(q.comments||[]).map(c=>`<div class="comment"><b>${esc(c.name)}</b> · ${fmtDate(c.at)}<br/>${esc(c.text)}</div>`).join('')}
           <div class="comment-form">
             <input type="text" placeholder="나눔 소감을 남겨 보세요" class="qt-comment-input"/>
             <button class="btn btn-primary btn-sm qt-comment-save">남기기</button>
           </div>
-        </div>`).join('') : `<div class="empty"><div class="big">📖</div>아직 올린 QT 나눔이 없어요.</div>`;
+        </div>`;
+      }).join('') : `<div class="empty"><div class="big">📖</div>아직 올린 QT 나눔이 없어요.</div>`;
       el.querySelectorAll('.del-x').forEach(b=>{
         b.onclick = async () => { await deleteItem('qt', b.dataset.id); toast('삭제했어요.'); renderQt(panel); };
+      });
+      el.querySelectorAll('.edit-x').forEach(b=>{
+        b.onclick = () => {
+          const id = b.dataset.id;
+          const q = list.find(x=>x.id===id);
+          const card = b.closest('.feed-card');
+          const bodyEl = card.querySelector('.qt-body');
+          if(card.querySelector('.edit-form')) return;
+          const editForm = document.createElement('div');
+          editForm.className = 'edit-form';
+          editForm.style.cssText = 'margin-top:8px;';
+          editForm.innerHTML = `
+            <input class="edit-verse" value="${esc(q.verse)}" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;box-sizing:border-box;"/>
+            <textarea class="edit-content" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;min-height:80px;box-sizing:border-box;">${esc(q.content)}</textarea>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <button class="btn btn-primary btn-sm edit-save" style="flex:1;">저장</button>
+              <button class="btn btn-sm edit-cancel" style="flex:1;">취소</button>
+            </div>`;
+          card.insertBefore(editForm, bodyEl.nextSibling);
+          editForm.querySelector('.edit-cancel').onclick = () => editForm.remove();
+          editForm.querySelector('.edit-save').onclick = async function(){
+            const newVerse = editForm.querySelector('.edit-verse').value.trim();
+            const newContent = editForm.querySelector('.edit-content').value.trim();
+            if(!newVerse||!newContent){ toast('본문과 내용을 입력해 주세요.'); return; }
+            await withLoading(this, async()=>{
+              const updated = Object.assign({}, q, { verse: newVerse, content: newContent });
+              const ok = await saveItem('qt', updated);
+              if(ok){ toast('수정했어요.'); renderQt(panel); }
+            });
+          };
+        };
       });
       el.querySelectorAll('.feed-card.qt').forEach(card=>{
         const id = card.dataset.id;
