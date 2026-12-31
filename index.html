@@ -363,7 +363,7 @@
   const state = {
     authed: false,
     teacherName: null,
-    tab: 'attend',
+    tab: 'qt',
     attendClass: null,
     attendKid: null,
     attendGrade: null,
@@ -813,12 +813,8 @@
 
   function tabbarHtml(){
     const tabs = [
-      ['attend','📋','출결관리'],
-      ['stats','📊','통계'],
-      ['report','📝','주간보고'],
-      ['newMemberTab','👋','새가족'],
       ['qt','📖','QT나눔'],
-      ['prayer','🙏','기도제목'],
+      ['qtreport','📊','나눔보고'],
     ];
     return `<div class="tabbar"><div class="tabbar-inner">
       ${tabs.map(([k,ic,lb])=>`<button class="tabbtn ${state.tab===k?'active':''}" data-tab="${k}"><span class="ic">${ic}</span><span class="lb">${lb}</span></button>`).join('')}
@@ -844,12 +840,9 @@
       b.onclick = () => { state.tab = b.dataset.tab; state.attendClass=null; state.attendKid=null; state.attendGrade=null; state._reportGrade=null; state._reportCls=null; state._reportAdmin=false; render(); };
     });
     const panel = document.getElementById('panel');
-    if(state.tab==='attend') renderAttend(panel);
-    else if(state.tab==='stats') renderStats(panel);
-    else if(state.tab==='report') renderWeeklyReport(panel);
-    else if(state.tab==='newMemberTab') renderNewMemberTab(panel);
-    else if(state.tab==='qt') renderQt(panel);
-    else renderPrayer(panel);
+    if(state.tab==='qt') renderQt(panel);
+    else if(state.tab==='qtreport') renderQtReport(panel);
+    else renderQt(panel);
   }
 
   async function exportAllJSON(){
@@ -2020,6 +2013,78 @@ function renderNotice(panel){
         b.onclick = async () => { await deleteItem('notice', b.dataset.id); toast('삭제했어요.'); renderNotice(panel); };
       });
     });
+  }
+
+  const ALL_TEACHERS = ['강병민','강병은','강병휘','권인옥','김수민','김이슬','김지영','김택민','문승연','민병석','박예린','백지민','서순복','서은아','송은지','이상원','이오성','이정은','이주찬','이지선','이하영','이혜진','임형준','장혜림','정주식','정현민','조미홍','조유나','주찬양','최상우','최현성','홍성용'];
+
+  async function renderQtReport(panel){
+    panel.innerHTML = `<div class="empty">불러오는 중...</div>`;
+    let qtList = [];
+    try { qtList = await loadCollection('qt'); } catch(e){}
+    if(!Array.isArray(qtList)) qtList = [];
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const quarter = Math.ceil(month / 3);
+    const qStart = (quarter - 1) * 3 + 1;
+    const qEnd = quarter * 3;
+
+    // 분기 범위 문자열 (YYYY-MM-DD 비교용)
+    const qFrom = `${year}-${String(qStart).padStart(2,'0')}-01`;
+    const qTo = `${year}-${String(qEnd).padStart(2,'0')}-31`;
+
+    // 교사별 집계
+    const yearCount = {}, qCount = {};
+    ALL_TEACHERS.forEach(t => { yearCount[t] = 0; qCount[t] = 0; });
+    qtList.forEach(q => {
+      const a = q.author || '';
+      const d = q.date || '';
+      if(yearCount[a] !== undefined){ yearCount[a]++; }
+      else { yearCount[a] = 1; }
+      if(d >= qFrom && d <= qTo){
+        if(qCount[a] !== undefined) qCount[a]++;
+        else qCount[a] = 1;
+      }
+    });
+
+    const maxY = Math.max(1, ...ALL_TEACHERS.map(t => yearCount[t]));
+    const maxQ = Math.max(1, ...ALL_TEACHERS.map(t => qCount[t]));
+
+    const rows = ALL_TEACHERS.map(t => {
+      const yc = yearCount[t] || 0;
+      const qc = qCount[t] || 0;
+      const yPct = Math.round((yc / maxY) * 100);
+      const qPct = Math.round((qc / maxQ) * 100);
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);">
+        <div style="width:52px;font-size:13px;font-weight:600;flex-shrink:0;">${esc(t)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+            <div style="flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden;">
+              <div style="width:${yPct}%;height:100%;background:var(--indigo);border-radius:5px;transition:width .4s;"></div>
+            </div>
+            <span style="font-size:11px;color:var(--indigo);font-weight:700;width:28px;text-align:right;">${yc}회</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div style="flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden;">
+              <div style="width:${qPct}%;height:100%;background:#ED8936;border-radius:5px;transition:width .4s;"></div>
+            </div>
+            <span style="font-size:11px;color:#ED8936;font-weight:700;width:28px;text-align:right;">${qc}회</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    panel.innerHTML = `
+      <div class="section-title serif">QT 나눔 보고</div>
+      <div class="section-desc">${year}년 · ${quarter}분기(${qStart}~${qEnd}월) 기준</div>
+      <div style="display:flex;gap:16px;margin-bottom:12px;font-size:12px;">
+        <span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:14px;height:8px;border-radius:4px;background:var(--indigo);"></span>연간 누적</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:14px;height:8px;border-radius:4px;background:#ED8936;"></span>${quarter}분기</span>
+      </div>
+      <div class="card" style="padding:8px 14px;">
+        ${rows}
+      </div>`;
   }
 
   function renderQt(panel){
