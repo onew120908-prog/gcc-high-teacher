@@ -142,6 +142,19 @@
   .sunday-date { font-size: 13.5px; font-weight: 500; }
   .sunday-mark { font-size: 12.5px; font-weight: 700; }
 
+  .cal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .cal-nav { background:none; border:none; font-size:22px; cursor:pointer; color:var(--indigo); padding:2px 10px; line-height:1; }
+  .cal-month { font-family:'Gowun Batang',serif; font-size:15px; font-weight:700; color:var(--indigo-deep); }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-dow { text-align:center; font-size:11px; color:var(--ink-soft); padding:4px 0; font-weight:600; }
+  .cal-day { text-align:center; font-size:13px; padding:5px 2px; border-radius:8px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:34px; }
+  .cal-day:hover { background:var(--line); }
+  .cal-today { font-weight:700; color:var(--indigo); }
+  .cal-sel { background:var(--indigo) !important; color:#fff !important; border-radius:8px; }
+  .cal-dot { width:5px; height:5px; border-radius:50%; background:#ED8936; flex-shrink:0; }
+  .cal-sel .cal-dot { background:#fff; }
+  .cal-day.cal-sun { color:#e53e3e; }
+  .cal-day.cal-sat { color:var(--indigo); }
   .feed-card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--indigo);
     border-radius: 12px; padding: 15px 17px; margin-bottom: 12px; position: relative; }
   .feed-card.qt { border-left-color: var(--dawn); }
@@ -2088,110 +2101,159 @@ function renderNotice(panel){
       `;
   }
 
-  function renderQt(panel){
-    panel.innerHTML = `
-      <div class="section-title serif">QT나눔</div>
-      <div style="margin-bottom:16px;padding:18px 20px;background:linear-gradient(135deg,#f0eeff 0%,#fdf6ee 100%);border-radius:16px;border:1px solid #e8e2f8;text-align:center;line-height:1.9;">
-        <div style="font-size:13.5px;color:#6b5aa0;">말씀으로 하루를 열고,</div>
-        <div style="font-size:13.5px;color:#6b5aa0;">나눔으로 마음을 잇는 따뜻한 공간에 오신</div>
-        <div style="font-size:14.5px;font-weight:700;color:#4B3AA4;margin-top:4px;">존귀한 고등부 선생님들을<br>사랑하고 축복합니다! 🤍</div>
-      </div>
-      <div class="card">
-        <div class="field"><label>본문 말씀</label><input id="q-verse" placeholder="예: 요한복음 3:16"/></div>
-        <div class="field"><label>나눔 내용</label><textarea id="q-content" placeholder="묵상한 내용을 나눠 주세요" style="min-height:110px;"></textarea></div>
-        <button class="btn btn-primary btn-block" id="q-save">QT 나눔 올리기</button>
-      </div>
-      <div id="qt-list"><div class="empty">불러오는 중...</div></div>
-    `;
-    document.getElementById('q-save').onclick = async function(){
-      const btn = this;
+  async function renderQt(panel){
+    panel.innerHTML = `<div class="empty">불러오는 중...</div>`;
+    let qtList = [];
+    try { qtList = await loadCollection('qt'); } catch(e){}
+    if(!Array.isArray(qtList)) qtList = [];
+
+    const today = todayStr();
+    if(!state._qtDate) state._qtDate = today;
+    if(!state._qtMonth) state._qtMonth = today.slice(0,7);
+
+    // 날짜별 나눔 맵
+    const dateMap = {};
+    qtList.forEach(q => {
+      const d = q.date || '';
+      if(!dateMap[d]) dateMap[d] = [];
+      dateMap[d].push(q);
+    });
+
+    // 달력 HTML
+    function buildCalendar(){
+      const [y,m] = state._qtMonth.split('-').map(Number);
+      const firstDow = new Date(y, m-1, 1).getDay();
+      const days = new Date(y, m, 0).getDate();
+      const dowLabels = ['일','월','화','수','목','금','토'];
+      let cells = '';
+      for(let i=0;i<firstDow;i++) cells += '<div></div>';
+      for(let d=1;d<=days;d++){
+        const ds = y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+        const hasPosts = !!(dateMap[ds] && dateMap[ds].length);
+        const dow = (firstDow+d-1)%7;
+        const cls = ['cal-day', dow===0?'cal-sun':dow===6?'cal-sat':'', ds===today?'cal-today':'', ds===state._qtDate?'cal-sel':''].filter(Boolean).join(' ');
+        cells += '<div class="'+cls+'" data-date="'+ds+'">'+d+(hasPosts?'<span class="cal-dot"></span>':'')+'</div>';
+      }
+      return '<div class="cal-header">'
+        +'<button class="cal-nav" id="cal-prev">‹</button>'
+        +'<span class="cal-month">'+y+'년 '+m+'월</span>'
+        +'<button class="cal-nav" id="cal-next">›</button>'
+        +'</div>'
+        +'<div class="cal-grid">'+dowLabels.map(l=>'<div class="cal-dow">'+l+'</div>').join('')+cells+'</div>';
+    }
+
+    // 선택 날짜 나눔 목록 HTML
+    const selPosts = (dateMap[state._qtDate]||[]).slice().sort((a,b)=>a.createdAt-b.createdAt);
+    const qtUrl = 'https://www.365qt.com/board/TodayQT?date='+state._qtDate;
+    const isToday = state._qtDate === today;
+
+    function postHtml(q){
+      const isMine = q.author === state.teacherName;
+      return '<div class="feed-card qt" data-id="'+q.id+'">'
+        +'<div class="feed-top">'
+        +'<span class="feed-title">'+esc(q.verse)+'</span>'
+        +'<span style="display:flex;align-items:center;gap:10px;flex-shrink:0;">'
+        +(isMine?'<button class="edit-x" data-id="'+q.id+'" style="background:none;border:none;color:var(--indigo);font-size:12px;cursor:pointer;padding:0;">수정</button>':'')
+        +(isMine?'<button class="del-x" data-id="'+q.id+'" style="background:none;border:none;color:var(--rose);font-size:12px;cursor:pointer;padding:0;">삭제</button>':'')
+        +'</span></div>'
+        +'<div class="feed-body qt-body">'+esc(q.content)+'</div>'
+        +'<div class="feed-author">— '+esc(q.author||'')+'</div>'
+        +(q.comments||[]).map(c=>'<div class="comment"><b>'+esc(c.name)+'</b> · '+fmtDate(c.at)+'<br/>'+esc(c.text)+'</div>').join('')
+        +'<div class="comment-form"><input type="text" placeholder="" class="qt-comment-input"/>'
+        +'<button class="btn btn-primary btn-sm qt-comment-save">남기기</button></div></div>';
+    }
+
+    panel.innerHTML =
+      '<div class="section-title serif">QT나눔</div>'
+      +'<div style="margin-bottom:16px;padding:18px 20px;background:linear-gradient(135deg,#f0eeff 0%,#fdf6ee 100%);border-radius:16px;border:1px solid #e8e2f8;text-align:center;line-height:1.9;">'
+      +'<div style="font-size:13.5px;color:#6b5aa0;">말씀으로 하루를 열고,</div>'
+      +'<div style="font-size:13.5px;color:#6b5aa0;">나눔으로 마음을 잇는 따뜻한 공간에 오신</div>'
+      +'<div style="font-size:14.5px;font-weight:700;color:#4B3AA4;margin-top:4px;">존귀한 고등부 선생님들을<br>사랑하고 축복합니다! 🤍</div>'
+      +'</div>'
+      +'<div class="card" style="padding:14px 16px;margin-bottom:16px;">'+buildCalendar()+'</div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      +'<span style="font-size:14px;font-weight:700;color:var(--indigo-deep);">'+fmtDate(state._qtDate)+' 나눔</span>'
+      +'<a href="'+qtUrl+'" target="_blank" style="font-size:12.5px;color:var(--indigo);text-decoration:none;padding:5px 12px;border:1px solid var(--indigo);border-radius:20px;">📖 오늘의 본문</a>'
+      +'</div>'
+      +(isToday?'<div class="card" id="qt-write-box">'
+        +'<div class="field"><label>본문 말씀</label><input id="q-verse" placeholder="예: 요한복음 3:16"/></div>'
+        +'<div class="field"><label>나눔 내용</label><textarea id="q-content" placeholder="묵상한 내용을 나눠 주세요" style="min-height:110px;"></textarea></div>'
+        +'<button class="btn btn-primary btn-block" id="q-save">QT 나눔 올리기</button>'
+        +'</div>':'')
+      +'<div id="qt-list">'
+      +(selPosts.length ? selPosts.map(postHtml).join('') : '<div class="empty" style="padding:20px 0;"><div class="big">📖</div>이 날의 QT 나눔이 없어요.</div>')
+      +'</div>';
+
+    // 달력 네비
+    document.getElementById('cal-prev').onclick = () => {
+      const [y,m] = state._qtMonth.split('-').map(Number);
+      const p = new Date(y,m-2,1);
+      state._qtMonth = p.getFullYear()+'-'+String(p.getMonth()+1).padStart(2,'0');
+      renderQt(panel);
+    };
+    document.getElementById('cal-next').onclick = () => {
+      const [y,m] = state._qtMonth.split('-').map(Number);
+      const n = new Date(y,m,1);
+      state._qtMonth = n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
+      renderQt(panel);
+    };
+    panel.querySelectorAll('.cal-day[data-date]').forEach(el => {
+      el.onclick = () => { state._qtDate = el.dataset.date; renderQt(panel); };
+    });
+
+    // 오늘 글쓰기
+    const saveBtn = document.getElementById('q-save');
+    if(saveBtn) saveBtn.onclick = async function(){
       const verse = document.getElementById('q-verse').value.trim();
       const content = document.getElementById('q-content').value.trim();
-      if(!verse || !content){ toast('본문 말씀과 나눔 내용을 입력해 주세요.'); return; }
-      await withLoading(btn, async () => {
-        const ok = await saveItem('qt', { id:uid(), verse, content, date:todayStr(), createdAt:Date.now(), author: state.teacherName, comments:[] });
+      if(!verse||!content){ toast('본문 말씀과 나눔 내용을 입력해 주세요.'); return; }
+      await withLoading(this, async()=>{
+        const ok = await saveItem('qt', {id:uid(),verse,content,date:today,createdAt:Date.now(),author:state.teacherName,comments:[]});
         if(ok){ toast('QT 나눔을 올렸어요.'); renderQt(panel); }
       });
     };
-    loadCollection('qt').then(list=>{
-      const el = document.getElementById('qt-list');
-      if(!el) return;
-      if(list === null){
-        el.innerHTML = `<div class="empty"><div class="big">⚠️</div>불러오지 못했어요.<br/><button class="btn btn-primary btn-sm" id="retry-qt" style="margin-top:10px;">다시 시도</button></div>`;
-        const rb = document.getElementById('retry-qt'); if(rb) rb.onclick = () => renderQt(panel);
-        return;
-      }
-      el.innerHTML = list.length ? list.map(q=>{
-        const isMine = q.author === state.teacherName;
-        return `
-        <div class="feed-card qt" data-id="${q.id}">
-          <div class="feed-top">
-            <span class="feed-title">${esc(q.verse)}</span>
-            <span style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-              <span class="feed-date">${fmtDate(q.date)}</span>
-              ${isMine ? `<button class="edit-x" data-id="${q.id}" style="background:none;border:none;color:var(--indigo);font-size:12px;cursor:pointer;padding:0;">수정</button>` : ''}
-              ${isMine ? `<button class="del-x" data-id="${q.id}" style="background:none;border:none;color:var(--rose);font-size:12px;cursor:pointer;padding:0;">삭제</button>` : ''}
-            </span>
-          </div>
-          <div class="feed-body qt-body">${esc(q.content)}</div>
-          <div class="feed-author">— ${esc(q.author||'')}</div>
-          ${(q.comments||[]).map(c=>`<div class="comment"><b>${esc(c.name)}</b> · ${fmtDate(c.at)}<br/>${esc(c.text)}</div>`).join('')}
-          <div class="comment-form">
-            <input type="text" placeholder="" class="qt-comment-input"/>
-            <button class="btn btn-primary btn-sm qt-comment-save">남기기</button>
-          </div>
-        </div>`;
-      }).join('') : `<div class="empty"><div class="big">📖</div>아직 올린 QT 나눔이 없어요.</div>`;
-      el.querySelectorAll('.del-x').forEach(b=>{
-        b.onclick = async () => { await deleteItem('qt', b.dataset.id); toast('삭제했어요.'); renderQt(panel); };
-      });
-      el.querySelectorAll('.edit-x').forEach(b=>{
-        b.onclick = () => {
-          const id = b.dataset.id;
-          const q = list.find(x=>x.id===id);
-          const card = b.closest('.feed-card');
-          const bodyEl = card.querySelector('.qt-body');
-          if(card.querySelector('.edit-form')) return;
-          const editForm = document.createElement('div');
-          editForm.className = 'edit-form';
-          editForm.style.cssText = 'margin-top:8px;';
-          editForm.innerHTML = `
-            <input class="edit-verse" value="${esc(q.verse)}" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;box-sizing:border-box;"/>
-            <textarea class="edit-content" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;min-height:80px;box-sizing:border-box;">${esc(q.content)}</textarea>
-            <div style="display:flex;gap:8px;margin-top:6px;">
-              <button class="btn btn-primary btn-sm edit-save" style="flex:1;">저장</button>
-              <button class="btn btn-sm edit-cancel" style="flex:1;">취소</button>
-            </div>`;
-          card.insertBefore(editForm, bodyEl.nextSibling);
-          editForm.querySelector('.edit-cancel').onclick = () => editForm.remove();
-          editForm.querySelector('.edit-save').onclick = async function(){
-            const newVerse = editForm.querySelector('.edit-verse').value.trim();
-            const newContent = editForm.querySelector('.edit-content').value.trim();
-            if(!newVerse||!newContent){ toast('본문과 내용을 입력해 주세요.'); return; }
-            await withLoading(this, async()=>{
-              const updated = Object.assign({}, q, { verse: newVerse, content: newContent });
-              const ok = await saveItem('qt', updated);
-              if(ok){ toast('수정했어요.'); renderQt(panel); }
-            });
-          };
-        };
-      });
-      el.querySelectorAll('.feed-card.qt').forEach(card=>{
-        const id = card.dataset.id;
-        card.querySelector('.qt-comment-save').onclick = async function(){
-          const btn = this;
-          const input = card.querySelector('.qt-comment-input');
-          const text = input.value.trim();
-          if(!text){ toast('내용을 입력해 주세요.'); return; }
-          await withLoading(btn, async () => {
-            const q = list.find(x=>x.id===id);
-            if(!q.comments) q.comments = [];
-            q.comments.push({ name: state.teacherName, text, at: todayStr() });
-            const ok = await saveItem('qt', q);
-            if(ok){ toast('나눔을 남겼어요.'); renderQt(panel); }
+
+    // 수정/삭제/댓글
+    panel.querySelectorAll('.del-x').forEach(b=>{
+      b.onclick = async () => { await deleteItem('qt',b.dataset.id); toast('삭제했어요.'); renderQt(panel); };
+    });
+    panel.querySelectorAll('.edit-x').forEach(b=>{
+      b.onclick = ()=>{
+        const id = b.dataset.id;
+        const q = qtList.find(x=>x.id===id);
+        const card = b.closest('.feed-card');
+        const bodyEl = card.querySelector('.qt-body');
+        if(card.querySelector('.edit-form')) return;
+        const ef = document.createElement('div');
+        ef.className='edit-form'; ef.style.cssText='margin-top:8px;';
+        ef.innerHTML = '<input class="edit-verse" value="'+esc(q.verse)+'" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;box-sizing:border-box;"/>'
+          +'<textarea class="edit-content" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;min-height:80px;box-sizing:border-box;">'+esc(q.content)+'</textarea>'
+          +'<div style="display:flex;gap:8px;margin-top:6px;"><button class="btn btn-primary btn-sm edit-save" style="flex:1;">저장</button><button class="btn btn-sm edit-cancel" style="flex:1;">취소</button></div>';
+        card.insertBefore(ef, bodyEl.nextSibling);
+        ef.querySelector('.edit-cancel').onclick = ()=>ef.remove();
+        ef.querySelector('.edit-save').onclick = async function(){
+          const nv=ef.querySelector('.edit-verse').value.trim(), nc=ef.querySelector('.edit-content').value.trim();
+          if(!nv||!nc){toast('본문과 내용을 입력해 주세요.');return;}
+          await withLoading(this,async()=>{
+            const ok=await saveItem('qt',Object.assign({},q,{verse:nv,content:nc}));
+            if(ok){toast('수정했어요.');renderQt(panel);}
           });
         };
-      });
+      };
+    });
+    panel.querySelectorAll('.feed-card.qt').forEach(card=>{
+      const id = card.dataset.id;
+      card.querySelector('.qt-comment-save').onclick = async function(){
+        const input=card.querySelector('.qt-comment-input'), text=input.value.trim();
+        if(!text){toast('내용을 입력해 주세요.');return;}
+        await withLoading(this,async()=>{
+          const q=qtList.find(x=>x.id===id);
+          if(!q.comments)q.comments=[];
+          q.comments.push({name:state.teacherName,text,at:todayStr()});
+          const ok=await saveItem('qt',q);
+          if(ok){toast('나눔을 남겼어요.');renderQt(panel);}
+        });
+      };
     });
   }
 
